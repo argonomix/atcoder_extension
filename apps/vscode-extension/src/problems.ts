@@ -1,9 +1,20 @@
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { SOURCE_LIMIT, type Problem, type SyncRequest, type SyncSource } from '@atcoder-extension/protocol';
+import { SOURCE_LIMIT, type Language, type Problem, type SyncRequest, type SyncSource } from '@atcoder-extension/protocol';
 
-async function problemFile(storage: string, problem: Problem): Promise<vscode.Uri> {
+const starter: Record<Language, { name: string; source: string }> = {
+  python: {
+    name: 'main.py',
+    source: 'def main():\n    pass\n\n\nif __name__ == "__main__":\n    main()\n',
+  },
+  cpp: {
+    name: 'main.cpp',
+    source: '#include <iostream>\n\nint main() {\n    std::ios::sync_with_stdio(false);\n    std::cin.tie(nullptr);\n}\n',
+  },
+};
+
+async function problemFile(storage: string, problem: Problem, language: Language): Promise<vscode.Uri> {
   await mkdir(storage, { recursive: true });
   let directory = await realpath(storage);
   for (const part of ['practice', problem.contestId, problem.taskId]) {
@@ -13,12 +24,17 @@ async function problemFile(storage: string, problem: Problem): Promise<vscode.Ur
     });
     if (!(await lstat(directory)).isDirectory()) throw new Error('Invalid problem directory');
   }
-  const file = join(directory, 'main.py');
-  try {
-    const handle = await open(file, 'wx');
-    await handle.close();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  const template = starter[language];
+  const file = join(directory, template.name);
+  const handle = await open(file, 'wx').catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  if (handle) {
+    try {
+      await handle.writeFile(template.source, 'utf8');
+    } finally {
+      await handle.close();
+    }
   }
   if (!(await lstat(file)).isFile() || await realpath(file) !== file) throw new Error('Invalid problem file');
   return vscode.Uri.file(file);
@@ -26,12 +42,13 @@ async function problemFile(storage: string, problem: Problem): Promise<vscode.Ur
 
 export function problemSources(storage: vscode.Uri) {
   const opened = new Map<string, vscode.Uri>();
+  let opening = Promise.resolve();
 
-  return async (request: SyncRequest): Promise<SyncSource> => {
-    const key = `${request.problem.contestId}/${request.problem.taskId}`;
+  async function sourceFor(request: SyncRequest): Promise<SyncSource> {
+    const key = `${request.problem.contestId}/${request.problem.taskId}/${request.language}`;
     let uri = opened.get(key);
     if (request.type === 'open') {
-      uri = await problemFile(storage.fsPath, request.problem);
+      uri = await problemFile(storage.fsPath, request.problem, request.language);
     }
     if (!uri) return { error: 'not-open' };
 
@@ -44,5 +61,13 @@ export function problemSources(storage: vscode.Uri) {
     }
     const source = document.getText().replace(/\r\n?/g, '\n');
     return source.length > SOURCE_LIMIT ? { error: 'source-too-large' } : { source };
+  }
+
+  return (request: SyncRequest): Promise<SyncSource> => {
+    if (request.type === 'read') return sourceFor(request);
+    const result = opening.then(() => sourceFor(request));
+    // Keep editor focus in request order when opens overlap.
+    opening = result.then(() => undefined, () => undefined);
+    return result;
   };
 }

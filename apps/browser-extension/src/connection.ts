@@ -23,11 +23,11 @@ export function requestBridge(request: BridgeRequest, port: number): Promise<Pro
     socket.onopen = () => socket.send(JSON.stringify(request));
     socket.onerror = () => fail('VS Code に接続できません。ブリッジと拡張機能 ID を確認してください。');
     socket.onclose = (event) => fail(event.code === 1008
-      ? 'ペアリングが拒否されました。VS Code でコードをコピーし直してください。'
+      ? 'ペアリングが拒否されました。両方の拡張機能を更新し、ペアリングコードを確認してください。'
       : 'VS Code との接続が切断されました。');
     socket.onmessage = ({ data }) => {
       const response = typeof data !== 'string' ? undefined : request.type === 'probe'
-        ? parseProbeResponse(data, request.problem) : parseSyncResponse(data, request.problem);
+        ? parseProbeResponse(data, request.problem) : parseSyncResponse(data, request.problem, request.language);
       if (!response) {
         fail('VS Code から想定外の応答を受け取りました。');
         return;

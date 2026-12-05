@@ -1,14 +1,12 @@
 /// <reference types="chrome" />
 
-import { parsePairingCode, parseProblemUrl, VERSION } from '@atcoder-extension/protocol';
+import { isLanguage, LANGUAGE_LABEL, parsePairingCode, parseProblemUrl, VERSION, type Language } from '@atcoder-extension/protocol';
 import { applySource } from './atcoder';
 import { requestBridge, type Pairing } from './connection';
 
 const resultMessage = {
-  applied: '同期済み · Python (CPython)',
   waiting: 'VS Code と同期中…',
   'no-form': '提出欄が見つかりません。AtCoder にログインして問題ページを開き直してください。',
-  'no-python': '公式フォームに Python (CPython) が見つかりません。',
   conflict: '提出欄に別のコードがあります。同期を一時停止しています。',
   'wrong-page': '問題ページが変わりました。拡張機能を開き直してください。',
   mismatch: '反映を確認できませんでした。提出欄のコードと言語を確認してください。',
@@ -26,6 +24,7 @@ export type SyncUpdate = {
   pairingId: string;
   runId: string;
   problemUrl: string;
+  language: Language;
   replace: boolean;
 };
 export type SyncStatus = { applied: boolean; message: string; retry: boolean; conflict?: boolean };
@@ -45,7 +44,9 @@ async function sync(update: SyncUpdate, sender: chrome.runtime.MessageSender): P
     return { applied: false, message: 'ペアリングが変わりました。拡張機能から同期を開始し直してください。', retry: false };
   }
 
-  const response = await requestBridge({ type: update.action, version: VERSION, token: credentials.token, problem }, credentials.port);
+  const response = await requestBridge({
+    type: update.action, version: VERSION, token: credentials.token, problem, language: update.language,
+  }, credentials.port);
   if ('error' in response) {
     return {
       applied: false,
@@ -57,12 +58,14 @@ async function sync(update: SyncUpdate, sender: chrome.runtime.MessageSender): P
     target: { tabId, documentIds: [documentId] },
     world: 'MAIN',
     func: applySource,
-    args: [problem.contestId, problem.taskId, update.runId, response.source, update.replace],
+    args: [problem.contestId, problem.taskId, update.runId, response.language, response.source, update.replace],
   });
   const result = page?.result ?? 'wrong-page';
+  const language = LANGUAGE_LABEL[update.language];
   return {
     applied: result === 'applied',
-    message: resultMessage[result],
+    message: result === 'applied' ? `同期済み · ${language}` : result === 'no-language'
+      ? `公式フォームに ${language} が見つかりません。` : resultMessage[result],
     retry: result === 'applied' || result === 'conflict' || result === 'mismatch',
     conflict: result === 'conflict',
   };
@@ -71,7 +74,8 @@ async function sync(update: SyncUpdate, sender: chrome.runtime.MessageSender): P
 chrome.runtime.onMessage.addListener((message: Partial<SyncUpdate> | null, sender, respond) => {
   if (message?.type !== 'sync-source' || (message.action !== 'open' && message.action !== 'read') ||
       typeof message.pairingId !== 'string' || typeof message.runId !== 'string' ||
-      typeof message.problemUrl !== 'string' || typeof message.replace !== 'boolean') return;
+      typeof message.problemUrl !== 'string' || typeof message.replace !== 'boolean' ||
+      !isLanguage(message.language)) return;
   void sync(message as SyncUpdate, sender).then(respond, (error) => respond({
     applied: false,
     message: error instanceof Error ? error.message : 'VS Code と同期できませんでした。',

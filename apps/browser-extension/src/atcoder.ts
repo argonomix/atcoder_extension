@@ -1,5 +1,7 @@
 /// <reference types="chrome" />
 
+import type { Language } from '@atcoder-extension/protocol';
+
 type AceEditor = {
   getValue(): string;
   setValue(value: string, cursorPosition: number): void;
@@ -14,10 +16,12 @@ type AppliedSource = {
   isCurrent(): boolean;
 };
 
-export type ApplyResult = 'applied' | 'wrong-page' | 'no-form' | 'no-python' | 'conflict' | 'mismatch' | 'waiting';
+export type ApplyResult = 'applied' | 'wrong-page' | 'no-form' | 'no-language' | 'conflict' | 'mismatch' | 'waiting';
 
 // Chrome serializes this function when running it in the page's main world.
-export function applySource(contestId: string, taskId: string, runId: string, source?: string, replace = false): ApplyResult {
+export function applySource(
+  contestId: string, taskId: string, runId: string, language: Language, source?: string, replace = false,
+): ApplyResult {
   const path = `/contests/${contestId}/tasks/${taskId}`;
   const isProblemPage = () => location.origin === 'https://atcoder.jp' &&
     (location.pathname === path || location.pathname === `${path}/`);
@@ -63,10 +67,11 @@ export function applySource(contestId: string, taskId: string, runId: string, so
 
   const select = [...form.querySelectorAll<HTMLSelectElement>('#select-lang select[name="data.LanguageId"]')]
     .find((element) => !element.matches(':disabled') && element.parentElement?.getClientRects().length);
-  const python = select && [...select.options].find((option) =>
-    option.value && !option.matches(':disabled') && /\bCPython\b/i.test(option.label),
+  const label = language === 'cpp' ? /^C\+\+23\s*\(GCC\b/i : /\bCPython\b/i;
+  const option = select && [...select.options].find((item) =>
+    item.value && !item.matches(':disabled') && label.test(item.label),
   );
-  if (!select || !python) return 'no-python';
+  if (!select || !option) return 'no-language';
 
   if (!textarea.name || form.elements.namedItem(textarea.name) !== textarea || textarea.matches(':disabled')) {
     return 'no-form';
@@ -82,10 +87,10 @@ export function applySource(contestId: string, taskId: string, runId: string, so
   const emptyOnStart = previous?.runId !== runId && draft === '';
   if (!replace && draft !== source && draft !== previous?.source && !emptyOnStart) return 'conflict';
 
-  if (select.value !== python.value) {
-    select.value = python.value;
+  if (select.value !== option.value) {
+    select.value = option.value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
-    if (select.value !== python.value || activeSource() !== draft) return 'mismatch';
+    if (select.value !== option.value || activeSource() !== draft) return 'mismatch';
   }
   if (editor.getValue() !== source) editor.setValue(source, -1);
   if (textarea.value !== source) {
@@ -95,9 +100,9 @@ export function applySource(contestId: string, taskId: string, runId: string, so
 
   // AtCoder copies Ace into this same textarea on submit when Ace mode is active.
   const isCurrent = () => {
-    if (!isProblemPage() || !codeMatches(source) || select.value !== python.value || !form.isConnected) return false;
+    if (!isProblemPage() || !codeMatches(source) || select.value !== option.value || !form.isConnected) return false;
     const data = new FormData(form);
-    return data.get(textarea.name) === source && data.get('data.LanguageId') === python.value;
+    return data.get(textarea.name) === source && data.get('data.LanguageId') === option.value;
   };
   if (!isCurrent()) return 'mismatch';
   state.applied = { runId, source, form, isCurrent };

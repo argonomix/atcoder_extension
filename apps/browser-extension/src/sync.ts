@@ -1,8 +1,9 @@
 /// <reference types="chrome" />
 
 import type { SyncStatus, SyncUpdate } from './background';
+import { LANGUAGE_LABEL, type Language } from '@atcoder-extension/protocol';
 
-type Run = { id: string; pairingId: string; problemUrl: string; running: boolean; retry: boolean; timer?: number };
+type Run = { id: string; pairingId: string; problemUrl: string; language: Language; running: boolean; retry: boolean; timer?: number };
 
 const statusId = 'atcoder-vscode-sync-status';
 const freshnessMs = 1750;
@@ -26,11 +27,18 @@ if (!document.getElementById(statusId)) {
   replace.textContent = 'VS Code のコードで置き換える';
   replace.hidden = true;
   replace.style.marginLeft = '8px';
-  panel.append(status, stop, replace);
+  const switchLanguage = document.createElement('button');
+  switchLanguage.type = 'button';
+  switchLanguage.style.marginLeft = '8px';
+  panel.append(status, switchLanguage, stop, replace);
   document.body.append(panel);
 
   let run: Run | undefined;
   let expiry: number | undefined;
+  switchLanguage.addEventListener('click', (event) => {
+    if (!event.isTrusted || !run) return;
+    start(run.pairingId, run.problemUrl, run.language === 'python' ? 'cpp' : 'python');
+  });
   replace.addEventListener('click', (event) => {
     if (!event.isTrusted || !run || run.running || replace.hidden) return;
     clearTimeout(run.timer);
@@ -55,12 +63,13 @@ if (!document.getElementById(statusId)) {
     const requestStarted = Date.now();
     const result = await chrome.runtime.sendMessage<SyncUpdate, SyncStatus | undefined>({
       type: 'sync-source', action, pairingId: current.pairingId, runId: current.id, problemUrl: current.problemUrl,
-      replace: replaceDraft,
+      language: current.language, replace: replaceDraft,
     }).catch(() => undefined) ?? unreachable;
     current.running = false;
     if (run !== current) return;
     current.retry = result.retry;
     status.textContent = result.message;
+    switchLanguage.disabled = false;
     replace.disabled = false;
     replace.hidden = !result.conflict;
     clearTimeout(expiry);
@@ -94,19 +103,22 @@ if (!document.getElementById(statusId)) {
   window.addEventListener('pagehide', pause);
   window.addEventListener('pageshow', resume);
 
-  chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (sender.id !== chrome.runtime.id || message?.type !== 'start-sync' ||
-        typeof message.pairingId !== 'string' || typeof message.problemUrl !== 'string') return;
+  function start(pairingId: string, problemUrl: string, language: Language) {
     pause();
-    run = {
-      id: crypto.randomUUID(), pairingId: message.pairingId, problemUrl: message.problemUrl,
-      running: false, retry: true,
-    };
+    run = { id: crypto.randomUUID(), pairingId, problemUrl, language, running: false, retry: true };
     panel.dataset.runId = run.id;
-    status.textContent = 'VS Code で問題を開いています…';
+    status.textContent = `VS Code で ${LANGUAGE_LABEL[language]} を開いています…`;
+    switchLanguage.textContent = language === 'python' ? 'C++ に切り替え' : 'Python に切り替え';
+    switchLanguage.disabled = true;
     replace.hidden = true;
     panel.hidden = false;
     void update(run, 'open');
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || message?.type !== 'start-sync' ||
+        typeof message.pairingId !== 'string' || typeof message.problemUrl !== 'string') return;
+    start(message.pairingId, message.problemUrl, run?.language ?? 'python');
     respond(true);
   });
 }

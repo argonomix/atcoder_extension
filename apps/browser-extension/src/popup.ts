@@ -57,7 +57,7 @@ async function init() {
 
       const target = { tabId, documentIds: [documentId] };
       const [guard] = await chrome.scripting.executeScript({
-        target, world: 'MAIN', func: applySource, args: [problem.contestId, problem.taskId, ''],
+        target, world: 'MAIN', func: applySource, args: [problem.contestId, problem.taskId, '', 'python'],
       });
       if (guard?.result !== 'waiting') throw new Error('問題ページが変わりました。拡張機能を開き直してください。');
       await chrome.scripting.executeScript({ target, files: ['sync.js'] });

@@ -46,6 +46,7 @@ export async function startBridge(
         type: 'source',
         version: VERSION,
         problem: request.problem,
+        language: request.language,
         ...await sync(request).catch(() => ({ error: 'file-error' } as const)),
       };
       if (client.readyState !== client.OPEN) return;

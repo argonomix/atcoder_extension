@@ -22,7 +22,7 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 ## 開発状況
 
-Pre-alpha。MVP 1 で問題別の Python ファイルを開き、VS Code の未保存の編集内容を公式提出欄へ同期できる。
+Pre-alpha。MVP 2 で問題ごとに Python と C++ の編集ファイルを切り替え、VS Code の未保存の編集内容を公式提出欄へ同期できる。
 
 | MVP | 目標 |
 | --- | --- |
@@ -41,18 +41,19 @@ MVPは開発の目安。実装中の発見や実際の使い勝手に応じて�
 - [AGENTS.md](./AGENTS.md) — 開発時の判断指針
 - [GitHub Issues](https://github.com/argonomix/atcoder_extension/issues) — 開発目標と進捗
 
-## 起動と Python コード同期
+## 起動とコード同期
 
 Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 106 以降を用意する。WSL 2 側に Node.js 22 以降と pnpm 12 を用意する。
 
 1. WSL のターミナルからリポジトリのルートで `code .` を実行し、VS Code の左下に `WSL: …` が表示されることを確認する。WSL 側で `pnpm install --frozen-lockfile` と `pnpm build` を実行する。型検査は `pnpm typecheck`。
-2. `apps/browser-extension/dist` の中身を Windows 側の任意のフォルダーにコピーする。Windows の `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、そのフォルダーを「パッケージ化されていない拡張機能を読み込む」で読み込む。表示された拡張機能 ID を控える。ブラウザ拡張を再ビルドしたときは同じフォルダーにコピーし、拡張機能を再読み込みする。
+2. WSL のターミナルで `pnpm browser:copy '/mnt/c/Users/<名前>/AtCoder Extension'` を実行し、ビルド済みのブラウザ拡張を Windows 側にコピーする。コピー先は `'C:\Users\<名前>\AtCoder Extension'` のような Windows パスでも指定できる。Windows の `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、そのフォルダーを「パッケージ化されていない拡張機能を読み込む」で読み込む。表示された拡張機能 ID を控える。更新するときは再ビルドし、同じ場所にコピーしてからブラウザ上で拡張機能を再読み込みする。
 3. WSL に接続した VS Code で F5 の **Run AtCoder Extension** を実行する。新しく開いた **Extension Development Host** ウィンドウで F1 を押し、**AtCoder: Start Bridge / Copy Pairing Code** を選んで拡張機能 ID を入力する。
 4. Windows のブラウザで [ABC300 A の問題ページ](https://atcoder.jp/contests/abc300/tasks/abc300_a) を開き、拡張機能のアイコンをクリックする。クリップボードのペアリングコードを貼り付けて「接続確認」を押し、問題 ID と接続結果を確認する。接続確認はログイン前でも使える。
 5. AtCoder の公式 UI でログインし、過去問で「VS Code で開く」を押す。VS Code で問題別の `main.py` が開く。コードを編集すると、保存前でも表示中の問題ページに反映される。
-6. ページ右下に「同期済み · Python (CPython)」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
+6. ページ右下の「C++ に切り替え」で、同じ問題の `main.cpp` を開く。提出言語も C++23 (GCC) に切り替わる。「Python に切り替え」で `main.py` に戻れる。
+7. ページ右下に「同期済み」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
 
-編集中のファイルは WSL 側の VS Code 拡張ストレージの `practice/<コンテストID>/<問題ID>/main.py` に作成する。開き直すと保存済みのファイルや VS Code に残っている未保存の編集を再利用する。ファイルの自動削除は行わない。
+編集中のファイルは WSL 側の VS Code 拡張ストレージの `practice/<コンテストID>/<問題ID>/` に言語別に作成する。初回はテンプレートで始まり、開き直すと保存済みのファイルや VS Code に残っている未保存の編集を再利用する。ファイルの自動削除は行わない。
 
 提出欄に別のコードがある場合は、元の内容を保持したまま同期と提出を保留する。ページ右下の「VS Code のコードで置き換える」で提出欄を更新して同期を再開できる。「同期を終了」で同期と提出保留を解除できる。ページを再読み込みした場合は「VS Code で開く」を押し直す。
 
@@ -60,7 +61,7 @@ Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張
 
 開発ホストにコマンドが出ない場合は、元のウィンドウのターミナルで F5 のビルド結果を確認する。接続確認に失敗する場合は、ブリッジの起動と拡張機能 ID を確認する。Windows 側のブラウザからの通信には WSL 2 の localhost 接続を使う。NAT モードでは `.wslconfig` の `localhostForwarding` が有効であることを確認する。 [Microsoft の WSL ネットワーク資料](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
-連携は問題ページに限定する。提出フォームや CPython の選択肢が見つからない場合はページ右下に表示する。
+連携は問題ページに限定する。提出フォームや選択した言語の処理系が見つからない場合はページ右下に表示する。更新時は Windows 側のブラウザ拡張と WSL 側の VS Code 開発ホストを両方再読み込みする。
 
 ## 注意事項
 
