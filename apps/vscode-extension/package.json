@@ -8,6 +8,7 @@
   "engines": { "vscode": "^1.96.0" },
   "extensionKind": ["workspace"],
   "main": "./dist/extension.cjs",
+  "activationEvents": ["onStartupFinished"],
   "contributes": {
     "commands": [
       { "command": "atcoder.startPairing", "title": "AtCoder: Start Bridge / Copy Pairing Code" },
@@ -26,6 +27,12 @@
           "default": "cpp",
           "scope": "machine",
           "description": "Languages to archive manually or when using Persistent storage mode."
+        },
+        "atcoder.cleanupTemporaryFiles": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "At startup, permanently delete closed temporary solutions that have been unused for at least seven days."
         }
       }
     }

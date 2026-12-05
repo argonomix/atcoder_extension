@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
 import { startBridge, type Bridge } from './bridge';
+import { draftLifecycle } from './draftLifecycle';
 import { problemSources } from './problems';
 
 export function activate(context: vscode.ExtensionContext) {
-  const sources = problemSources(context);
+  const drafts = draftLifecycle(context);
+  const sources = problemSources(context, drafts.recordOpen);
   let bridge: Bridge | undefined;
   let starting = false;
   let storageCommandRunning = false;
@@ -18,6 +20,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (storageCommandRunning) return;
       storageCommandRunning = true;
       try {
+        await drafts.ready;
         await run();
       } catch (error) {
         void vscode.window.showErrorMessage(error instanceof Error ? error.message : 'Could not update AtCoder storage.');
@@ -29,6 +32,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     { dispose: stop },
+    drafts,
     storageCommand('atcoder.archiveProblem', sources.promote),
     storageCommand('atcoder.selectArchiveRoot', sources.selectRoot),
     storageCommand('atcoder.setStorageMode', sources.setMode),
@@ -43,6 +47,7 @@ export function activate(context: vscode.ExtensionContext) {
             validateInput: (value) => /^[a-p]{32}$/.test(value.trim()) ? undefined : 'Enter a 32-character Chromium extension ID.',
           });
           if (!extensionId) return;
+          await drafts.ready;
           bridge = await startBridge(extensionId.trim(), sources.sync);
         }
         await vscode.env.clipboard.writeText(bridge.pairingCode);

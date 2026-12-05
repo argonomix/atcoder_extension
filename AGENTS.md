@@ -23,6 +23,7 @@ This is a personal-use project integrating AtCoder with VS Code through two exte
 ## Boundaries
 
 - Protect user code, including unsaved edits, when switching languages, migrating storage, or cleaning temporary files. Never silently overwrite conflicting data or automatically delete persistent files.
+- Keep automatic cleanup opt-in and confined to expired drafts in extension-managed storage. Skip drafts still in use and verify paths before deletion.
 - Keep extension communication local and authenticated. Validate untrusted messages and paths, avoid arbitrary command execution, and protect credentials and pairing tokens.
 - Use the official AtCoder UI for authentication, CAPTCHA, and manual submission. Do not implement CAPTCHA bypass or automatic submission.
 

@@ -1,14 +1,13 @@
 import { readFile, realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import { SOURCE_LIMIT, type Language, type Problem, type SyncRequest, type SyncSource } from '@atcoder-extension/protocol';
-import { archiveFile, createFile, directoryExists, draftDirectory, draftFile, fileExists, languages } from './storage';
+import { archiveFile, archiveRootKey, createFile, directoryExists, draftDirectory, draftFile, fileExists, languages } from './storage';
 
 const starter: Record<Language, string> = {
   python: 'def main():\n    pass\n\nif __name__ == "__main__":\n    main()\n',
   cpp: '#include <iostream>\n\nint main() {\n    std::ios::sync_with_stdio(false);\n    std::cin.tie(nullptr);\n}\n',
 };
 
-const rootKey = 'archiveRoot';
 const modeKey = 'storageMode';
 type Mode = 'temporary' | 'persistent';
 type OpenedSource = { problem: Problem; language: Language; file: string };
@@ -31,7 +30,7 @@ function archiveLanguages(): readonly Language[] {
   return setting === 'python' ? ['python'] : ['cpp'];
 }
 
-export function problemSources(context: vscode.ExtensionContext) {
+export function problemSources(context: vscode.ExtensionContext, recordOpen: (file: string) => Promise<void>) {
   const opened = new Map<string, OpenedSource>();
   let opening = Promise.resolve();
 
@@ -53,12 +52,12 @@ export function problemSources(context: vscode.ExtensionContext) {
     if (selection[0].scheme !== 'file') throw new Error('Choose a directory in the extension host filesystem.');
     const root = await realpath(selection[0].fsPath);
     if (!await directoryExists(root)) throw new Error('The archive directory is unavailable.');
-    await context.globalState.update(rootKey, root);
+    await context.globalState.update(archiveRootKey, root);
     return root;
   }
 
   async function getRoot(): Promise<string | undefined> {
-    const root = context.globalState.get<string>(rootKey);
+    const root = context.globalState.get<string>(archiveRootKey);
     if (root && !await directoryExists(root)) throw new Error(`AtCoder archive directory is unavailable: ${root}`);
     return root;
   }
@@ -70,7 +69,7 @@ export function problemSources(context: vscode.ExtensionContext) {
       { label: 'Persistent', mode: 'persistent' as const, description: 'Create new files for the configured languages in the archive' },
     ], { title: 'AtCoder Storage Mode', placeHolder: `Current mode: ${mode}` });
     if (!choice) return;
-    if (choice.mode === 'persistent' && !context.globalState.get<string>(rootKey) && !await selectRoot()) return;
+    if (choice.mode === 'persistent' && !context.globalState.get<string>(archiveRootKey) && !await selectRoot()) return;
     await context.globalState.update(modeKey, choice.mode);
     void vscode.window.showInformationMessage(`AtCoder storage mode: ${choice.label}`);
   }
@@ -104,6 +103,7 @@ export function problemSources(context: vscode.ExtensionContext) {
         if (!findDocument(entry.file) && !await fileExists(entry.file)) await createFile(entry.file, starter[language]);
         const document = await readDocument(entry.file);
         await vscode.window.showTextDocument(document, { preview: false });
+        await recordOpen(entry.file);
         opened.set(key, entry);
         return syncSource(document);
       });

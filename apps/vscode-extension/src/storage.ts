@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import type { Language, Problem } from '@atcoder-extension/protocol';
 
 export const languages = ['python', 'cpp'] as const;
+export const archiveRootKey = 'archiveRoot';
 const extensions: Record<Language, string> = { python: 'py', cpp: 'cpp' };
 
 export async function directoryExists(directory: string): Promise<boolean> {
@@ -15,13 +16,18 @@ export async function directoryExists(directory: string): Promise<boolean> {
 
 export async function draftDirectory(storage: string, problem: Problem): Promise<string> {
   await mkdir(storage, { recursive: true });
-  let directory = await realpath(storage);
-  for (const part of ['practice', problem.contestId, problem.taskId]) {
-    directory = join(directory, part);
+  const practice = practiceRoot(await realpath(storage));
+  const contest = join(practice, problem.contestId);
+  const task = join(contest, problem.taskId);
+  for (const directory of [practice, contest, task]) {
     await mkdir(directory).catch(alreadyExists);
     if (!await directoryExists(directory)) throw new Error(`Missing directory: ${directory}`);
   }
-  return directory;
+  return task;
+}
+
+export function practiceRoot(storage: string): string {
+  return join(storage, 'practice');
 }
 
 export function draftFile(directory: string, language: Language): string {
