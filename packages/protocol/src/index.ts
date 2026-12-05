@@ -1,6 +1,9 @@
 export const BRIDGE_HOST = '127.0.0.1';
 export const BRIDGE_PATH = '/atcoder';
 export const MESSAGE_LIMIT = 4096;
+export const SAMPLE_COUNT_LIMIT = 64;
+export const SAMPLE_BYTES_LIMIT = 128 * 1024;
+export const OPEN_MESSAGE_LIMIT = MESSAGE_LIMIT + SAMPLE_BYTES_LIMIT * 6;
 export const SOURCE_LIMIT = 128 * 1024;
 export const REQUEST_TIMEOUT_MS = 4000;
 export const VERSION = 2;
@@ -8,6 +11,8 @@ export const PYTHON_PROBE = '# AtCoder extension connection check\nprint("Hello,
 
 export type Problem = { contestId: string; taskId: string };
 export type Language = 'python' | 'cpp';
+export type SampleCase = { number: number; input: string; output: string };
+export type ProblemSamples = { cases?: SampleCase[]; timeMs?: number; memoryMiB?: number };
 export const LANGUAGE_LABEL: Record<Language, string> = {
   python: 'Python (CPython)',
   cpp: 'C++23 (GCC)',
@@ -28,7 +33,9 @@ export type ProbeResponse = {
   problem: Problem;
   source: string;
 };
-export type SyncRequest = Omit<ProbeRequest, 'type'> & { type: 'open' | 'read'; language: Language };
+export type SyncRequest = Omit<ProbeRequest, 'type'> & { language: Language } & (
+  { type: 'open'; samples?: ProblemSamples } | { type: 'read' }
+);
 export type BridgeRequest = ProbeRequest | SyncRequest;
 export type SyncError = 'not-open' | 'file-error' | 'source-too-large';
 export type SyncSource = { source: string } | { error: SyncError };
@@ -81,14 +88,48 @@ function parseJson(message: string, limit = MESSAGE_LIMIT): unknown {
   }
 }
 
+export function isSampleTimeout(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 2 ** 31 - 1;
+}
+
+export function isSampleMemoryLimit(value: unknown): value is number {
+  return typeof value === 'number' && value > 0 && Number.isSafeInteger(value * 1024 ** 2);
+}
+
+export function parseProblemSamples(data: unknown): ProblemSamples | undefined {
+  if (!isRecord(data)) return;
+  const { cases, timeMs, memoryMiB } = data;
+  const result: ProblemSamples = {};
+  if (isSampleTimeout(timeMs)) result.timeMs = timeMs;
+  if (isSampleMemoryLimit(memoryMiB)) result.memoryMiB = memoryMiB;
+
+  if (Array.isArray(cases) && cases.length > 0 && cases.length <= SAMPLE_COUNT_LIMIT) {
+    const encoder = new TextEncoder();
+    const byNumber = new Map<number, SampleCase>();
+    let bytes = 0;
+    for (const item of cases) {
+      if (!isRecord(item) || typeof item.number !== 'number' || !Number.isSafeInteger(item.number) || item.number < 1 ||
+          byNumber.has(item.number) || typeof item.input !== 'string' || typeof item.output !== 'string') return result;
+      bytes += encoder.encode(item.input).length + encoder.encode(item.output).length;
+      if (bytes > SAMPLE_BYTES_LIMIT) return result;
+      byNumber.set(item.number, { number: item.number, input: item.input, output: item.output });
+    }
+    result.cases = [...byNumber.values()].sort((left, right) => left.number - right.number);
+  }
+  return result;
+}
+
 export function parseBridgeRequest(message: string): BridgeRequest | undefined {
-  const data = parseJson(message);
+  const data = parseJson(message, OPEN_MESSAGE_LIMIT);
   if (!isRecord(data) || (data.type !== 'probe' && data.type !== 'open' && data.type !== 'read') ||
       data.version !== VERSION ||
       !isToken(data.token) || !isProblem(data.problem)) return;
+  if (data.type !== 'open' && new TextEncoder().encode(message).length > MESSAGE_LIMIT) return;
   const request = { version: VERSION, token: data.token, problem: data.problem } as const;
-  if (data.type === 'probe') return { ...request, type: data.type };
-  if (isLanguage(data.language)) return { ...request, type: data.type, language: data.language };
+  if (data.type === 'probe') return { ...request, type: 'probe' };
+  if (!isLanguage(data.language)) return;
+  if (data.type === 'read') return { ...request, type: 'read', language: data.language };
+  return { ...request, type: 'open', language: data.language, samples: parseProblemSamples(data.samples) };
 }
 
 export function parseProbeResponse(message: string, problem: Problem): ProbeResponse | undefined {

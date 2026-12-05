@@ -1,12 +1,12 @@
 import {
   BRIDGE_HOST, BRIDGE_PATH, REQUEST_TIMEOUT_MS, parseProbeResponse, parseSyncResponse,
-  type BridgeRequest, type ProbeResponse, type SyncResponse,
+  type BridgeRequest, type ProbeResponse, type SyncRequest, type SyncResponse,
 } from '@atcoder-extension/protocol';
 
 export type Pairing = { id: string; code: string };
 
 export function requestBridge(request: BridgeRequest & { type: 'probe' }, port: number): Promise<ProbeResponse>;
-export function requestBridge(request: BridgeRequest & { type: 'open' | 'read' }, port: number): Promise<SyncResponse>;
+export function requestBridge(request: SyncRequest, port: number): Promise<SyncResponse>;
 export function requestBridge(request: BridgeRequest, port: number): Promise<ProbeResponse | SyncResponse> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws://${BRIDGE_HOST}:${port}${BRIDGE_PATH}`);

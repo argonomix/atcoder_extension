@@ -15,7 +15,8 @@
       { "command": "atcoder.stopBridge", "title": "AtCoder: Stop Bridge" },
       { "command": "atcoder.archiveProblem", "title": "AtCoder: Archive Current Problem" },
       { "command": "atcoder.selectArchiveRoot", "title": "AtCoder: Select Archive Folder" },
-      { "command": "atcoder.setStorageMode", "title": "AtCoder: Set Storage Mode" }
+      { "command": "atcoder.setStorageMode", "title": "AtCoder: Set Storage Mode" },
+      { "command": "atcoder.runSamples", "title": "AtCoder: Run Samples" }
     ],
     "configuration": {
       "title": "AtCoder",
@@ -27,6 +28,33 @@
           "default": "cpp",
           "scope": "machine",
           "description": "Languages to archive manually or when using Persistent storage mode."
+        },
+        "atcoder.pythonExecutable": {
+          "type": "string",
+          "default": "python3",
+          "scope": "machine",
+          "description": "Python executable name or absolute WSL path for sample runs."
+        },
+        "atcoder.cppCompiler": {
+          "type": "string",
+          "default": "g++",
+          "scope": "machine",
+          "description": "C++23 compiler executable name or absolute WSL path for sample runs."
+        },
+        "atcoder.sampleTimeoutMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647,
+          "default": 0,
+          "scope": "machine",
+          "description": "Wall-clock time limit per sample in milliseconds. Use 0 for the AtCoder time limit, with a 3000 ms fallback."
+        },
+        "atcoder.sampleMemoryLimitMiB": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "scope": "machine",
+          "description": "Virtual memory limit per sample process in MiB. Use 0 for the AtCoder memory limit, with a 1024 MiB fallback."
         },
         "atcoder.cleanupTemporaryFiles": {
           "type": "boolean",

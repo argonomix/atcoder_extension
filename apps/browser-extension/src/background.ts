@@ -1,8 +1,12 @@
 /// <reference types="chrome" />
 
-import { isLanguage, LANGUAGE_LABEL, parsePairingCode, parseProblemUrl, VERSION, type Language } from '@atcoder-extension/protocol';
+import {
+  isLanguage, LANGUAGE_LABEL, parsePairingCode, parseProblemSamples, parseProblemUrl,
+  SAMPLE_BYTES_LIMIT, SAMPLE_COUNT_LIMIT, VERSION, type Language, type SyncRequest,
+} from '@atcoder-extension/protocol';
 import { applySource } from './atcoder';
 import { requestBridge, type Pairing } from './connection';
+import { collectSamples } from './samples';
 
 const resultMessage = {
   waiting: 'VS Code と同期中…',
@@ -44,9 +48,16 @@ async function sync(update: SyncUpdate, sender: chrome.runtime.MessageSender): P
     return { applied: false, message: 'ペアリングが変わりました。拡張機能から同期を開始し直してください。', retry: false };
   }
 
-  const response = await requestBridge({
-    type: update.action, version: VERSION, token: credentials.token, problem, language: update.language,
-  }, credentials.port);
+  const target = { tabId, documentIds: [documentId] };
+  const base = { version: VERSION, token: credentials.token, problem, language: update.language } as const;
+  let request: SyncRequest = { ...base, type: 'read' };
+  if (update.action === 'open') {
+    const [page] = await chrome.scripting.executeScript({
+      target, func: collectSamples, args: [problem, SAMPLE_COUNT_LIMIT, SAMPLE_BYTES_LIMIT],
+    }).catch(() => []);
+    request = { ...base, type: 'open', samples: parseProblemSamples(page?.result) };
+  }
+  const response = await requestBridge(request, credentials.port);
   if ('error' in response) {
     return {
       applied: false,
@@ -55,7 +66,7 @@ async function sync(update: SyncUpdate, sender: chrome.runtime.MessageSender): P
     };
   }
   const [page] = await chrome.scripting.executeScript({
-    target: { tabId, documentIds: [documentId] },
+    target,
     world: 'MAIN',
     func: applySource,
     args: [problem.contestId, problem.taskId, update.runId, response.language, response.source, update.replace],

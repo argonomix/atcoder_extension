@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import {
-  BRIDGE_HOST, BRIDGE_PATH, MESSAGE_LIMIT, PYTHON_PROBE, REQUEST_TIMEOUT_MS, VERSION,
+  BRIDGE_HOST, BRIDGE_PATH, OPEN_MESSAGE_LIMIT, PYTHON_PROBE, REQUEST_TIMEOUT_MS, VERSION,
   parseBridgeRequest, type ProbeResponse, type SyncRequest, type SyncResponse, type SyncSource,
 } from '@atcoder-extension/protocol';
 
@@ -18,7 +18,7 @@ export async function startBridge(
   const server = createServer({ headersTimeout: 5000, requestTimeout: 5000 }, (_request, response) => {
     response.writeHead(404).end();
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_LIMIT });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: OPEN_MESSAGE_LIMIT });
   server.on('upgrade', (request, socket, head) => {
     if (request.url !== BRIDGE_PATH || request.headers.host !== host || request.headers.origin !== origin) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');

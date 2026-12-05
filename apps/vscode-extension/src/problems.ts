@@ -1,6 +1,8 @@
 import { readFile, realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
-import { SOURCE_LIMIT, type Language, type Problem, type SyncRequest, type SyncSource } from '@atcoder-extension/protocol';
+import {
+  SOURCE_LIMIT, type Language, type Problem, type ProblemSamples, type SampleCase, type SyncRequest, type SyncSource,
+} from '@atcoder-extension/protocol';
 import { archiveFile, archiveRootKey, createFile, directoryExists, draftDirectory, draftFile, fileExists, languages } from './storage';
 
 const starter: Record<Language, string> = {
@@ -11,6 +13,7 @@ const starter: Record<Language, string> = {
 const modeKey = 'storageMode';
 type Mode = 'temporary' | 'persistent';
 type OpenedSource = { problem: Problem; language: Language; file: string };
+export type SampleTarget = OpenedSource & { source: string; samples: ProblemSamples & { cases: SampleCase[] } };
 
 function sourceKey(problem: Problem, language: Language): string {
   return `${problem.contestId}/${problem.taskId}/${language}`;
@@ -32,6 +35,8 @@ function archiveLanguages(): readonly Language[] {
 
 export function problemSources(context: vscode.ExtensionContext, recordOpen: (file: string) => Promise<void>) {
   const opened = new Map<string, OpenedSource>();
+  const openedFiles = new Map<string, OpenedSource>();
+  const samplesByProblem = new Map<string, ProblemSamples>();
   let opening = Promise.resolve();
 
   function inOrder<T>(work: () => Promise<T>): Promise<T> {
@@ -102,6 +107,11 @@ export function problemSources(context: vscode.ExtensionContext, recordOpen: (fi
         const entry = await resolveSource(problem, language);
         if (!findDocument(entry.file) && !await fileExists(entry.file)) await createFile(entry.file, starter[language]);
         const document = await readDocument(entry.file);
+        if (request.samples) {
+          const problemKey = `${problem.contestId}/${problem.taskId}`;
+          samplesByProblem.set(problemKey, { ...samplesByProblem.get(problemKey), ...request.samples });
+        }
+        openedFiles.set(entry.file, entry);
         await vscode.window.showTextDocument(document, { preview: false });
         await recordOpen(entry.file);
         opened.set(key, entry);
@@ -189,7 +199,9 @@ export function problemSources(context: vscode.ExtensionContext, recordOpen: (fi
         }
       }
       for (const { key, lang, target } of copies) {
-        opened.set(key, { problem, language: lang, file: target });
+        const entry = { problem, language: lang, file: target };
+        opened.set(key, entry);
+        openedFiles.set(target, entry);
       }
       const activeCopy = copies.find(({ lang }) => lang === language);
       if (activeCopy && vscode.window.activeTextEditor?.document === editor?.document) {
@@ -200,7 +212,17 @@ export function problemSources(context: vscode.ExtensionContext, recordOpen: (fi
     });
   }
 
-  return { sync, promote, selectRoot, setMode };
+  function activeSampleTarget(): SampleTarget {
+    const document = vscode.window.activeTextEditor?.document;
+    const entry = document?.uri.scheme === 'file' ? openedFiles.get(document.uri.fsPath) : undefined;
+    if (!document || !entry) throw new Error('Open an AtCoder problem from the browser and select its editor first.');
+    const { contestId, taskId } = entry.problem;
+    const samples = samplesByProblem.get(`${contestId}/${taskId}`);
+    if (!samples?.cases) throw new Error('No sample pairs were found. Reopen the AtCoder problem from its browser page.');
+    return { ...entry, source: document.getText(), samples: { ...samples, cases: samples.cases } };
+  }
+
+  return { sync, promote, selectRoot, setMode, activeSampleTarget };
 }
 
 function syncSource(document: vscode.TextDocument): SyncSource {

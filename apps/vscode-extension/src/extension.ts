@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { startBridge, type Bridge } from './bridge';
 import { draftLifecycle } from './draftLifecycle';
 import { problemSources } from './problems';
+import { sampleCommand } from './sampleCommand';
 
 export function activate(context: vscode.ExtensionContext) {
   const drafts = draftLifecycle(context);
@@ -33,6 +34,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     { dispose: stop },
     drafts,
+    sampleCommand(sources.activeSampleTarget),
     storageCommand('atcoder.archiveProblem', sources.promote),
     storageCommand('atcoder.selectArchiveRoot', sources.selectRoot),
     storageCommand('atcoder.setStorageMode', sources.setMode),
