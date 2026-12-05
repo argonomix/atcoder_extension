@@ -22,7 +22,7 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 ## 開発状況
 
-Pre-alpha。問題連携、言語切り替え、一時／永続保存、WSL 内でのサンプル実行を実装済み。一時ファイルの自動整理も設定で有効にできる。
+初回バージョンは `v0.1.0`。問題連携、言語切り替え、一時／永続保存、WSL 内でのサンプル実行に対応する。一時ファイルの自動整理も設定で有効にできる。
 
 | MVP | 目標 |
 | --- | --- |
@@ -55,21 +55,37 @@ MVPは開発の目安。実装中の発見や実際の使い勝手に応じて�
 - [AGENTS.md](./AGENTS.md) — 開発時の判断指針
 - [GitHub Issues](https://github.com/argonomix/atcoder_extension/issues) — 開発目標と進捗
 
+## 導入と更新
+
+Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 106 以降を用意する。サンプルを実行する場合は、WSL 2 側に選んだ言語の処理系（`python3` または C++23 対応の `g++`）と `/usr/bin/prlimit` を用意する。
+
+1. `atcoder-browser-extension-0.1.0.zip` を Windows 側の固定フォルダーに展開する。`chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、「パッケージ化されていない拡張機能を読み込む」で `manifest.json` があるフォルダーを選ぶ。表示された拡張機能 ID を控える。
+2. VS Code を WSL に接続し、左下に `WSL: …` が表示されることを確認する。F1 から **Extensions: Install from VSIX...** を選び、`atcoder-vscode-extension-0.1.0.vsix` を指定する。拡張機能一覧の WSL 側に **AtCoder Extension** が表示されることを確認する。
+3. 更新時は、同じバージョンの ZIP と VSIX を使う。ブラウザ側は元のフォルダーに展開して拡張機能を再読み込みし、VS Code 側は WSL ウィンドウで新しい VSIX をインストールしてウィンドウを再読み込みする。
+
+### ソースから配布物を作る
+
+WSL 側に Node.js 22 以降、pnpm 12、`python3` を用意し、リポジトリのルートで実行する。初回のパッケージ化では npm レジストリから VSIX 作成ツールを取得する。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm package
+```
+
+ZIP と VSIX は `dist/release/` に出力される。開発時は `pnpm build` のあと `pnpm browser:copy '/mnt/c/Users/<名前>/AtCoder Extension'` でブラウザ拡張をコピーできる。VS Code 拡張は WSL 接続中に F5 の **Run AtCoder Extension** で起動できる。
+
 ## 起動とコード同期
 
-Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 106 以降を用意する。WSL 2 側に Node.js 22 以降と pnpm 12 を用意する。
-
-1. WSL のターミナルからリポジトリのルートで `code .` を実行し、VS Code の左下に `WSL: …` が表示されることを確認する。WSL 側で `pnpm install --frozen-lockfile` と `pnpm build` を実行する。型検査は `pnpm typecheck`。
-2. WSL のターミナルで `pnpm browser:copy '/mnt/c/Users/<名前>/AtCoder Extension'` を実行し、ビルド済みのブラウザ拡張を Windows 側にコピーする。コピー先は `'C:\Users\<名前>\AtCoder Extension'` のような Windows パスでも指定できる。Windows の `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、そのフォルダーを「パッケージ化されていない拡張機能を読み込む」で読み込む。表示された拡張機能 ID を控える。更新するときは再ビルドし、同じ場所にコピーしてからブラウザ上で拡張機能を再読み込みする。
-3. WSL に接続した VS Code で F5 の **Run AtCoder Extension** を実行する。新しく開いた **Extension Development Host** ウィンドウで F1 を押し、**AtCoder: Start Bridge / Copy Pairing Code** を選んで拡張機能 ID を入力する。
-4. Windows のブラウザで [ABC300 A の問題ページ](https://atcoder.jp/contests/abc300/tasks/abc300_a) を開き、拡張機能のアイコンをクリックする。クリップボードのペアリングコードを貼り付けて「接続確認」を押し、問題 ID と接続結果を確認する。接続確認はログイン前でも使える。
-5. AtCoder の公式 UI でログインし、過去問で「VS Code で開く」を押す。VS Code で問題別の Python ファイルが開く。コードを編集すると、保存前でも表示中の問題ページに反映される。
-6. ページ右下の「C++ に切り替え」で、同じ問題の C++ ファイルを開く。提出言語も C++23 (GCC) に切り替わる。「Python に切り替え」で Python ファイルに戻れる。
-7. ページ右下に「同期済み」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
+1. WSL の VS Code ウィンドウで F1 を押し、**AtCoder: Start Bridge / Copy Pairing Code** を選んでブラウザ拡張の ID を入力する。
+2. Windows のブラウザで [ABC300 A の問題ページ](https://atcoder.jp/contests/abc300/tasks/abc300_a) を開き、拡張機能のアイコンをクリックする。クリップボードのペアリングコードを貼り付けて「接続確認」を押し、問題 ID と接続結果を確認する。接続確認はログイン前でも使える。
+3. AtCoder の公式 UI でログインし、過去問で「VS Code で開く」を押す。VS Code で問題別の Python ファイルが開く。コードを編集すると、保存前でも表示中の問題ページに反映される。
+4. ページ右下の「C++ に切り替え」で、同じ問題の C++ ファイルを開く。提出言語も C++23 (GCC) に切り替わる。「Python に切り替え」で Python ファイルに戻れる。
+5. ページ右下に「同期済み」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
 
 提出欄に別のコードがある場合は、元の内容を保持したまま同期と提出を保留する。ページ右下の「VS Code のコードで置き換える」で提出欄を更新して同期を再開できる。「同期を終了」で同期と提出保留を解除できる。ページを再読み込みした場合は「VS Code で開く」を押し直す。
 
-接続を終了するには **AtCoder: Stop Bridge** を実行するか、開発ホストを閉じる。ブリッジを起動し直すと新しいペアリングコードが必要になる。ペアリングコードはブラウザセッション内で再利用できる。ブラウザ拡張を再読み込みすると再入力が必要になる。
+接続を終了するには **AtCoder: Stop Bridge** を実行するか、VS Code ウィンドウを閉じる。ブリッジを起動し直すと新しいペアリングコードが必要になる。ペアリングコードはブラウザセッション内で再利用できる。ブラウザ拡張を再読み込みすると再入力が必要になる。
 
 ## コードを保存する
 
@@ -112,9 +128,9 @@ AtCoder の問題ページで「VS Code で開く」を押し、解答のタブ�
 
 ## トラブルシューティング
 
-開発ホストにコマンドが出ない場合は、元のウィンドウのターミナルで F5 のビルド結果を確認する。接続確認に失敗する場合は、ブリッジの起動と拡張機能 ID を確認する。Windows 側のブラウザからの通信には WSL 2 の localhost 接続を使う。NAT モードでは `.wslconfig` の `localhostForwarding` が有効であることを確認する。 [Microsoft の WSL ネットワーク資料](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
+コマンドが出ない場合は、VS Code が WSL に接続し、拡張機能が WSL 側で有効になっていることを確認する。接続確認に失敗する場合は、ブリッジの起動と拡張機能 ID を確認する。Windows 側のブラウザからの通信には WSL 2 の localhost 接続を使う。NAT モードでは `.wslconfig` の `localhostForwarding` が有効であることを確認する。 [Microsoft の WSL ネットワーク資料](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
-連携は問題ページに限定する。提出フォームや選択した言語の処理系が見つからない場合はページ右下に表示する。更新時は Windows 側のブラウザ拡張と WSL 側の VS Code 開発ホストを両方再読み込みする。
+連携は問題ページに限定する。提出フォームや選択した言語が見つからない場合はページ右下に表示する。サンプル実行で WSL の処理系が見つからない場合は **出力 → AtCoder Samples** に表示する。
 
 ## 注意事項
 

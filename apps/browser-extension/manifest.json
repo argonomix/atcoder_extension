@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AtCoder Extension",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Sync Python and C++ code from the local VS Code extension to AtCoder.",
   "minimum_chrome_version": "106",
   "permissions": ["activeTab", "scripting", "storage"],
