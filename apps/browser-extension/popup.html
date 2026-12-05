@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>AtCoder Extension</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; width: 290px; margin: 16px; }
+    h1 { font-size: 16px; }
+    input { box-sizing: border-box; width: 100%; margin-block: 4px 12px; }
+    button + button { margin-left: 4px; }
+    #problem, #status { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>AtCoder 連携</h1>
+  <p id="problem">問題ページを確認中…</p>
+  <label for="pairing">VS Code のペアリングコード</label>
+  <input id="pairing" type="password" autocomplete="off" spellcheck="false">
+  <button id="check" type="button" disabled>接続確認</button>
+  <button id="insert" type="button" disabled>空欄に Python を入力</button>
+  <p id="status" role="status"></p>
+  <script src="popup.js" defer></script>
+</body>
+</html>

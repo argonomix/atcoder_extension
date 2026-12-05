@@ -6,6 +6,7 @@ This is a personal-use project integrating AtCoder with VS Code through two exte
 
 - Use README.md for product context, ARCHITECTURE.md for the current design, and relevant GitHub issues for direction.
 - Treat plans, MVP boundaries, and architectural details as evolving guidance. Make reasonable implementation decisions independently and adjust them when a simpler approach emerges.
+- Target Windows Chromium with VS Code connected to WSL 2. Keep files, Python execution, and C++ compilation and execution in the WSL distribution that hosts the workspace.
 - Prefer a small working increment over exhaustive completeness. Avoid premature abstractions, infrastructure, and ceremony.
 - Keep changes reasonably focused; related improvements are welcome when they simplify the project.
 - Write all source code comments in English. Otherwise, follow sensible existing conventions.

@@ -1,0 +1,19 @@
+{
+  "name": "atcoder-extension",
+  "displayName": "AtCoder Extension",
+  "description": "Local browser integration for AtCoder",
+  "publisher": "argonomix",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "vscode": "^1.96.0" },
+  "extensionKind": ["workspace"],
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "commands": [
+      { "command": "atcoder.startPairing", "title": "AtCoder: Start Bridge / Copy Pairing Code" },
+      { "command": "atcoder.stopBridge", "title": "AtCoder: Stop Bridge" }
+    ]
+  },
+  "dependencies": { "@atcoder-extension/protocol": "workspace:*", "ws": "8.21.1" },
+  "devDependencies": { "@types/node": "22.17.0", "@types/vscode": "1.96.0", "@types/ws": "8.18.1" }
+}

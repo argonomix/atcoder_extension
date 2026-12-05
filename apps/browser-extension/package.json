@@ -1,0 +1,7 @@
+{
+  "name": "@atcoder-extension/browser-extension",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@atcoder-extension/protocol": "workspace:*" },
+  "devDependencies": { "@types/chrome": "0.1.27" }
+}
