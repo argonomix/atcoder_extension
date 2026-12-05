@@ -11,8 +11,24 @@
   "contributes": {
     "commands": [
       { "command": "atcoder.startPairing", "title": "AtCoder: Start Bridge / Copy Pairing Code" },
-      { "command": "atcoder.stopBridge", "title": "AtCoder: Stop Bridge" }
-    ]
+      { "command": "atcoder.stopBridge", "title": "AtCoder: Stop Bridge" },
+      { "command": "atcoder.archiveProblem", "title": "AtCoder: Archive Current Problem" },
+      { "command": "atcoder.selectArchiveRoot", "title": "AtCoder: Select Archive Folder" },
+      { "command": "atcoder.setStorageMode", "title": "AtCoder: Set Storage Mode" }
+    ],
+    "configuration": {
+      "title": "AtCoder",
+      "properties": {
+        "atcoder.archiveLanguages": {
+          "type": "string",
+          "enum": ["cpp", "python", "both"],
+          "enumDescriptions": ["Archive only C++.", "Archive only Python.", "Archive both C++ and Python."],
+          "default": "cpp",
+          "scope": "machine",
+          "description": "Languages to archive manually or when using Persistent storage mode."
+        }
+      }
+    }
   },
   "dependencies": { "@atcoder-extension/protocol": "workspace:*", "ws": "8.21.1" },
   "devDependencies": { "@types/node": "22.17.0", "@types/vscode": "1.96.0", "@types/ws": "8.18.1" }
