@@ -35,6 +35,19 @@ Pre-alpha。MVP 3 までの問題連携・言語切り替え・一時／永続�
 
 MVPは開発の目安。実装中の発見や実際の使い勝手に応じて、順序や範囲を調整する。
 
+## v0.1.0 以降の改善候補
+
+初回リリースは既存の MVP 0〜5 を目標とする。以下はリリースの必須条件にせず、日常の問題演習とライブラリ開発を優先しながら進める。
+
+| 優先度 | 改善 |
+| --- | --- |
+| High（最優先候補） | [#8 VS Code 起点の提出・コード反映](https://github.com/argonomix/atcoder_extension/issues/8) |
+| High | [#9 自作ライブラリ利用環境](https://github.com/argonomix/atcoder_extension/issues/9) |
+| High | [#10 バンドラの技術調査・導入](https://github.com/argonomix/atcoder_extension/issues/10) |
+| Low / Nice to have | [#11 Learning Backlog の構造化](https://github.com/argonomix/atcoder_extension/issues/11) |
+
+リアルタイム同期は必須の機能ではなく、現状の使い勝手と今後の提出・バンドラ連携に応じて見直す。普段の演習は一時保存とし、価値のあるコードだけ Archive に残す。構造化された学習記録は必要になってから整える。
+
 ## ドキュメント
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — 現在の実装と次の設計
@@ -89,4 +102,4 @@ Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張
 
 ## 注意事項
 
-AtCoderの非公式プロジェクト。利用時はAtCoderの利用規約および各コンテストのルールに従うこと。CAPTCHAの回避や自動提出は提供しない。
+AtCoderの非公式プロジェクト。利用時はAtCoderの利用規約および各コンテストのルールに従うこと。現時点では公式UIから手動で提出する。将来的にはユーザーがVS Codeで明示的に行った提出操作を公式フォームに委譲する方法を検討するが、CAPTCHAの回避・自動解決や無人の自動提出は行わない。
