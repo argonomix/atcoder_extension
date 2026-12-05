@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { startBridge, type Bridge } from './bridge';
+import { problemSources } from './problems';
 
 export function activate(context: vscode.ExtensionContext) {
   let bridge: Bridge | undefined;
@@ -23,7 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
             validateInput: (value) => /^[a-p]{32}$/.test(value.trim()) ? undefined : 'Enter a 32-character Chromium extension ID.',
           });
           if (!extensionId) return;
-          bridge = await startBridge(extensionId.trim());
+          bridge = await startBridge(extensionId.trim(), problemSources(context.globalStorageUri));
         }
         await vscode.env.clipboard.writeText(bridge.pairingCode);
         void vscode.window.showInformationMessage('AtCoder bridge is ready. Paste the pairing code into the browser extension.');

@@ -22,7 +22,7 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 ## 開発状況
 
-Pre-alpha。MVP 0 で拡張機能間の接続と提出フォームへの検証コード反映を実装。問題別のファイル作成や自動同期は MVP 1 以降で扱う。
+Pre-alpha。MVP 1 で問題別の Python ファイルを開き、VS Code の未保存の編集内容を公式提出欄へ同期できる。
 
 | MVP | 目標 |
 | --- | --- |
@@ -41,7 +41,7 @@ MVPは開発の目安。実装中の発見や実際の使い勝手に応じて�
 - [AGENTS.md](./AGENTS.md) — 開発時の判断指針
 - [GitHub Issues](https://github.com/argonomix/atcoder_extension/issues) — 開発目標と進捗
 
-## MVP 0 の起動と動作確認
+## 起動と Python コード同期
 
 Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 106 以降を用意する。WSL 2 側に Node.js 22 以降と pnpm 12 を用意する。
 
@@ -49,13 +49,18 @@ Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張
 2. `apps/browser-extension/dist` の中身を Windows 側の任意のフォルダーにコピーする。Windows の `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、そのフォルダーを「パッケージ化されていない拡張機能を読み込む」で読み込む。表示された拡張機能 ID を控える。ブラウザ拡張を再ビルドしたときは同じフォルダーにコピーし、拡張機能を再読み込みする。
 3. WSL に接続した VS Code で F5 の **Run AtCoder Extension** を実行する。新しく開いた **Extension Development Host** ウィンドウで F1 を押し、**AtCoder: Start Bridge / Copy Pairing Code** を選んで拡張機能 ID を入力する。
 4. Windows のブラウザで [ABC300 A の問題ページ](https://atcoder.jp/contests/abc300/tasks/abc300_a) を開き、拡張機能のアイコンをクリックする。クリップボードのペアリングコードを貼り付けて「接続確認」を押し、問題 ID と接続結果を確認する。接続確認はログイン前でも使える。
-5. AtCoder の公式 UI でログインし、過去問の空の提出欄で「空欄に Python を入力」を押す。公式エディタに検証コードが表示され、言語が Python (CPython) に変わる。テキスト欄へ切り替えても同じコードが表示される。既存の記述がある場合は保護のため入力を中止する。
+5. AtCoder の公式 UI でログインし、過去問で「VS Code で開く」を押す。VS Code で問題別の `main.py` が開く。コードを編集すると、保存前でも表示中の問題ページに反映される。
+6. ページ右下に「同期済み · Python (CPython)」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
+
+編集中のファイルは WSL 側の VS Code 拡張ストレージの `practice/<コンテストID>/<問題ID>/main.py` に作成する。開き直すと保存済みのファイルや VS Code に残っている未保存の編集を再利用する。ファイルの自動削除は行わない。
+
+提出欄に別のコードがある場合は、元の内容を保持したまま同期と提出を保留する。ページ右下の「VS Code のコードで置き換える」で提出欄を更新して同期を再開できる。「同期を終了」で同期と提出保留を解除できる。ページを再読み込みした場合は「VS Code で開く」を押し直す。
 
 接続を終了するには **AtCoder: Stop Bridge** を実行するか、開発ホストを閉じる。ブリッジを起動し直すと新しいペアリングコードが必要になる。ペアリングコードはブラウザセッション内で再利用できる。ブラウザ拡張を再読み込みすると再入力が必要になる。
 
 開発ホストにコマンドが出ない場合は、元のウィンドウのターミナルで F5 のビルド結果を確認する。接続確認に失敗する場合は、ブリッジの起動と拡張機能 ID を確認する。Windows 側のブラウザからの通信には WSL 2 の localhost 接続を使う。NAT モードでは `.wslconfig` の `localhostForwarding` が有効であることを確認する。 [Microsoft の WSL ネットワーク資料](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
-検証操作は問題ページに限定する。提出フォームや CPython の選択肢が見つからない場合はその旨を表示する。提出は AtCoder 公式画面から手動で行う。
+連携は問題ページに限定する。提出フォームや CPython の選択肢が見つからない場合はページ右下に表示する。
 
 ## 注意事項
 

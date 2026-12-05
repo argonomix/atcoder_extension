@@ -2,9 +2,10 @@
   "manifest_version": 3,
   "name": "AtCoder Extension",
   "version": "0.0.1",
-  "description": "Pair with the local VS Code extension and check the AtCoder submission editor.",
+  "description": "Sync Python code from the local VS Code extension to AtCoder.",
   "minimum_chrome_version": "106",
   "permissions": ["activeTab", "scripting", "storage"],
+  "background": { "service_worker": "background.js" },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src ws://127.0.0.1:*"
   },

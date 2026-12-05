@@ -6,8 +6,8 @@ const vscode = 'apps/vscode-extension';
 
 await Promise.all([
   build({
-    entryPoints: [`${browser}/src/popup.ts`],
-    outfile: `${browser}/dist/popup.js`,
+    entryPoints: ['popup', 'background', 'sync'].map((name) => `${browser}/src/${name}.ts`),
+    outdir: `${browser}/dist`,
     bundle: true,
     target: 'chrome106',
   }),

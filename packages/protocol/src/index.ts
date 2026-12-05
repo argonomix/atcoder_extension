@@ -1,6 +1,7 @@
 export const BRIDGE_HOST = '127.0.0.1';
 export const BRIDGE_PATH = '/atcoder';
 export const MESSAGE_LIMIT = 4096;
+export const SOURCE_LIMIT = 128 * 1024;
 export const REQUEST_TIMEOUT_MS = 4000;
 export const VERSION = 1;
 export const PYTHON_PROBE = '# AtCoder extension connection check\nprint("Hello, AtCoder!")\n';
@@ -18,6 +19,15 @@ export type ProbeResponse = {
   problem: Problem;
   source: string;
 };
+export type SyncRequest = Omit<ProbeRequest, 'type'> & { type: 'open' | 'read' };
+export type BridgeRequest = ProbeRequest | SyncRequest;
+export type SyncError = 'not-open' | 'file-error' | 'source-too-large';
+export type SyncSource = { source: string } | { error: SyncError };
+export type SyncResponse = {
+  type: 'source';
+  version: typeof VERSION;
+  problem: Problem;
+} & SyncSource;
 
 export function parseProblemUrl(url: string): Problem | undefined {
   let page: URL;
@@ -52,8 +62,8 @@ function isProblem(value: unknown): value is Problem {
   );
 }
 
-function parseJson(message: string): unknown {
-  if (message.length > MESSAGE_LIMIT) return;
+function parseJson(message: string, limit = MESSAGE_LIMIT): unknown {
+  if (message.length > limit) return;
   try {
     return JSON.parse(message);
   } catch {
@@ -61,11 +71,12 @@ function parseJson(message: string): unknown {
   }
 }
 
-export function parseProbeRequest(message: string): ProbeRequest | undefined {
+export function parseBridgeRequest(message: string): BridgeRequest | undefined {
   const data = parseJson(message);
-  if (!isRecord(data) || data.type !== 'probe' || data.version !== VERSION ||
+  if (!isRecord(data) || (data.type !== 'probe' && data.type !== 'open' && data.type !== 'read') ||
+      data.version !== VERSION ||
       !isToken(data.token) || !isProblem(data.problem)) return;
-  return { type: 'probe', version: VERSION, token: data.token, problem: data.problem };
+  return { type: data.type, version: VERSION, token: data.token, problem: data.problem };
 }
 
 export function parseProbeResponse(message: string, problem: Problem): ProbeResponse | undefined {
@@ -74,4 +85,19 @@ export function parseProbeResponse(message: string, problem: Problem): ProbeResp
       !isProblem(data.problem) || data.problem.contestId !== problem.contestId ||
       data.problem.taskId !== problem.taskId || data.source !== PYTHON_PROBE) return;
   return { type: 'probeResult', version: VERSION, problem, source: data.source };
+}
+
+export function parseSyncResponse(message: string, problem: Problem): SyncResponse | undefined {
+  const data = parseJson(message, MESSAGE_LIMIT + SOURCE_LIMIT * 6);
+  if (!isRecord(data) || data.type !== 'source' || data.version !== VERSION ||
+      !isProblem(data.problem) || data.problem.contestId !== problem.contestId ||
+      data.problem.taskId !== problem.taskId) return;
+  const response = { type: 'source', version: VERSION, problem } as const;
+  if (typeof data.source === 'string' && data.source.length <= SOURCE_LIMIT && data.error === undefined) {
+    return { ...response, source: data.source };
+  }
+  if (data.source === undefined &&
+      (data.error === 'not-open' || data.error === 'file-error' || data.error === 'source-too-large')) {
+    return { ...response, error: data.error };
+  }
 }

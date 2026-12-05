@@ -3,12 +3,15 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import {
   BRIDGE_HOST, BRIDGE_PATH, MESSAGE_LIMIT, PYTHON_PROBE, REQUEST_TIMEOUT_MS, VERSION,
-  parseProbeRequest, type ProbeResponse,
+  parseBridgeRequest, type ProbeResponse, type SyncRequest, type SyncResponse, type SyncSource,
 } from '@atcoder-extension/protocol';
 
 export type Bridge = { pairingCode: string; dispose(): void };
 
-export async function startBridge(extensionId: string): Promise<Bridge> {
+export async function startBridge(
+  extensionId: string,
+  sync: (request: SyncRequest) => Promise<SyncSource>,
+): Promise<Bridge> {
   if (!/^[a-p]{32}$/.test(extensionId)) throw new Error('Invalid Chromium extension ID');
   const token = randomBytes(32);
   const origin = `chrome-extension://${extensionId}`;
@@ -27,19 +30,25 @@ export async function startBridge(extensionId: string): Promise<Bridge> {
     const deadline = setTimeout(() => client.terminate(), REQUEST_TIMEOUT_MS);
     client.on('error', () => client.terminate());
     client.once('close', () => clearTimeout(deadline));
-    client.once('message', (data, binary) => {
-      const request = binary ? undefined : parseProbeRequest(data.toString());
+    client.once('message', async (data, binary) => {
+      const request = binary ? undefined : parseBridgeRequest(data.toString());
       if (!request || !timingSafeEqual(Buffer.from(request.token, 'hex'), token)) {
         client.close(1008, 'Invalid request or pairing code');
         return;
       }
 
-      const response: ProbeResponse = {
+      const response: ProbeResponse | SyncResponse = request.type === 'probe' ? {
         type: 'probeResult',
         version: VERSION,
         problem: request.problem,
         source: PYTHON_PROBE,
+      } : {
+        type: 'source',
+        version: VERSION,
+        problem: request.problem,
+        ...await sync(request).catch(() => ({ error: 'file-error' } as const)),
       };
+      if (client.readyState !== client.OPEN) return;
       client.send(JSON.stringify(response), (error) => {
         if (error) client.terminate();
         else client.close(1000);
