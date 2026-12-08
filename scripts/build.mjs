@@ -22,6 +22,8 @@ await Promise.all([
   }),
 ]);
 
+await copyFile('LICENSE', `${browser}/dist/LICENSE`);
+
 await Promise.all(['manifest.json', 'popup.html'].map((file) =>
   copyFile(`${browser}/${file}`, `${browser}/dist/${file}`),
 ));

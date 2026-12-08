@@ -22,24 +22,25 @@ const vscodePackage = `atcoder-vscode-extension-${version}.vsix`;
 
 try {
   execFileSync('python3', ['-m', 'zipfile', '-c', join(stage, browserZip),
-    'manifest.json', 'popup.html', 'popup.js', 'background.js', 'sync.js'], { cwd: browser, stdio: 'inherit' });
+    'manifest.json', 'popup.html', 'popup.js', 'background.js', 'sync.js', 'LICENSE'], { cwd: browser, stdio: 'inherit' });
 
   // The compiled bundle already contains ws and the shared protocol.
   delete manifest.dependencies;
   delete manifest.devDependencies;
   const bundleFiles = ['dist/extension.cjs', 'dist/extension.cjs.map'];
-  manifest.files = [...bundleFiles, 'THIRD_PARTY_NOTICES.txt'];
+  manifest.files = [...bundleFiles, 'LICENSE', 'THIRD_PARTY_NOTICES.txt'];
   const extension = join(stage, 'extension');
   await mkdir(join(extension, 'dist'), { recursive: true });
   await Promise.all([
     writeFile(join(extension, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`),
     copyFile(join(root, 'README.md'), join(extension, 'README.md')),
+    copyFile(join(root, 'LICENSE'), join(extension, 'LICENSE')),
     copyFile(join(vscode, 'node_modules/ws/LICENSE'), join(extension, 'THIRD_PARTY_NOTICES.txt')),
     ...bundleFiles.map((file) => copyFile(join(vscode, file), join(extension, file))),
   ]);
 
   execFileSync('npm', ['exec', '--yes', '--ignore-scripts', '--package=@vscode/vsce@4.1.1', '--',
-    'vsce', 'package', '--no-dependencies', '--skip-license', '--out', join(stage, vscodePackage)],
+    'vsce', 'package', '--no-dependencies', '--out', join(stage, vscodePackage)],
   { cwd: extension, stdio: 'inherit' });
 
   for (const file of [browserZip, vscodePackage]) {

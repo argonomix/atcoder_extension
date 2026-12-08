@@ -1,5 +1,6 @@
 {
   "name": "@atcoder-extension/browser-extension",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "dependencies": { "@atcoder-extension/protocol": "workspace:*" },

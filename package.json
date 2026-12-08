@@ -1,5 +1,6 @@
 {
   "name": "atcoder-extension",
+  "license": "MIT",
   "private": true,
   "packageManager": "pnpm@12.5.1",
   "engines": { "node": ">=22" },

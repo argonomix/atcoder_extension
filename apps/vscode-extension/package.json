@@ -1,5 +1,6 @@
 {
   "name": "atcoder-extension",
+  "license": "MIT",
   "displayName": "AtCoder Extension",
   "description": "Local browser integration for AtCoder",
   "publisher": "argonomix",
