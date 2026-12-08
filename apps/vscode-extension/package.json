@@ -3,7 +3,7 @@
   "displayName": "AtCoder Extension",
   "description": "Local browser integration for AtCoder",
   "publisher": "argonomix",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "repository": { "type": "git", "url": "https://github.com/argonomix/atcoder_extension.git" },
   "engines": { "vscode": "^1.96.0" },
@@ -14,6 +14,9 @@
     "commands": [
       { "command": "atcoder.startPairing", "title": "AtCoder: Start Bridge / Copy Pairing Code" },
       { "command": "atcoder.stopBridge", "title": "AtCoder: Stop Bridge" },
+      { "command": "atcoder.switchLanguage", "title": "AtCoder: Switch Language" },
+      { "command": "atcoder.prepareSubmission", "title": "AtCoder: Prepare Submission" },
+      { "command": "atcoder.submit", "title": "AtCoder: Prepare and Focus Submission Tab" },
       { "command": "atcoder.archiveProblem", "title": "AtCoder: Archive Current Problem" },
       { "command": "atcoder.selectArchiveRoot", "title": "AtCoder: Select Archive Folder" },
       { "command": "atcoder.setStorageMode", "title": "AtCoder: Set Storage Mode" },

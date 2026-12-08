@@ -6,11 +6,14 @@ export const SAMPLE_BYTES_LIMIT = 128 * 1024;
 export const OPEN_MESSAGE_LIMIT = MESSAGE_LIMIT + SAMPLE_BYTES_LIMIT * 6;
 export const SOURCE_LIMIT = 128 * 1024;
 export const REQUEST_TIMEOUT_MS = 4000;
-export const VERSION = 2;
+export const VERSION = 3;
 export const PYTHON_PROBE = '# AtCoder extension connection check\nprint("Hello, AtCoder!")\n';
 
 export type Problem = { contestId: string; taskId: string };
 export type Language = 'python' | 'cpp';
+export function problemKey(problem: Problem): string {
+  return `${problem.contestId}/${problem.taskId}`;
+}
 export type SampleCase = { number: number; input: string; output: string };
 export type ProblemSamples = { cases?: SampleCase[]; timeMs?: number; memoryMiB?: number };
 export const LANGUAGE_LABEL: Record<Language, string> = {
@@ -152,5 +155,37 @@ export function parseSyncResponse(message: string, problem: Problem, language: L
   if (data.source === undefined &&
       (data.error === 'not-open' || data.error === 'file-error' || data.error === 'source-too-large')) {
     return { ...response, error: data.error };
+  }
+}
+
+export type BrowserAction = { problem: Problem; language: Language } & (
+  { action: 'switch' } | { action: 'prepare' | 'submit'; source: string }
+);
+export type BrowserCommand = BrowserAction & { type: 'command'; id: string; expiresAt: number };
+export type BrowserResult = 'applied' | 'manual-submit' | 'no-page' | 'no-form' | 'conflict' |
+  'no-language' | 'language-changed' | 'busy' | 'failed';
+
+export function parseBrowserListen(message: string): string | undefined {
+  const data = parseJson(message);
+  if (isRecord(data) && data.type === 'listen' && data.version === VERSION && isToken(data.token)) return data.token;
+}
+
+export function parseBrowserCommand(message: string): BrowserCommand | undefined {
+  const data = parseJson(message, MESSAGE_LIMIT + SOURCE_LIMIT * 6);
+  if (!isRecord(data) || data.type !== 'command' || !isToken(data.id) || !isProblem(data.problem) ||
+      !isLanguage(data.language) || typeof data.expiresAt !== 'number' || !Number.isSafeInteger(data.expiresAt)) return;
+  const command = { type: 'command', id: data.id, problem: data.problem, language: data.language, expiresAt: data.expiresAt } as const;
+  if (data.action === 'switch') return { ...command, action: 'switch' };
+  if ((data.action === 'prepare' || data.action === 'submit') && typeof data.source === 'string' &&
+      data.source.length <= SOURCE_LIMIT) return { ...command, action: data.action, source: data.source };
+}
+
+export function parseBrowserResult(message: string): { id: string; result: BrowserResult } | undefined {
+  const data = parseJson(message);
+  if (!isRecord(data) || data.type !== 'result' || !isToken(data.id)) return;
+  switch (data.result) {
+    case 'applied': case 'manual-submit': case 'no-page': case 'no-form': case 'conflict':
+    case 'no-language': case 'language-changed': case 'busy': case 'failed':
+      return { id: data.id, result: data.result };
   }
 }

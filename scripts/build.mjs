@@ -9,7 +9,7 @@ await Promise.all([
     entryPoints: ['popup', 'background', 'sync'].map((name) => `${browser}/src/${name}.ts`),
     outdir: `${browser}/dist`,
     bundle: true,
-    target: 'chrome106',
+    target: 'chrome116',
   }),
   build({
     entryPoints: [`${vscode}/src/extension.ts`],

@@ -4,6 +4,8 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 普段のブラウザで問題を読み、VS Codeでコードを書き、そのままAtCoderの公式UIから提出する。ブラウザ拡張とVS Code拡張を組み合わせ、既存の環境を活かすことを目指す。
 
+対象環境は Windows の Chrome / Edge と、WSL 2 に接続した VS Code。[GitHub Releases](https://github.com/argonomix/atcoder_extension/releases) から同じバージョンの ZIP と VSIX を取得する。
+
 ## 目指す体験
 
 1. AtCoderの問題ページからVS Codeで編集を開始する。
@@ -22,7 +24,7 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 ## 開発状況
 
-初回バージョンは `v0.1.0`。問題連携、言語切り替え、一時／永続保存、WSL 内でのサンプル実行に対応する。一時ファイルの自動整理も設定で有効にできる。
+`v0.1.0` で問題連携、一時／永続保存、WSL 内でのサンプル実行に対応した。`v0.2.0` では VS Code からの言語切り替えと提出準備を追加した。一時ファイルの自動整理も設定で有効にできる。
 
 | MVP | 目標 |
 | --- | --- |
@@ -35,13 +37,11 @@ AtCoderの公式ページとVisual Studio Codeをつなぐ、個人利用を想�
 
 MVPは開発の目安。実装中の発見や実際の使い勝手に応じて、順序や範囲を調整する。
 
-## v0.1.0 以降の改善候補
-
-初回リリースは既存の MVP 0〜5 を目標とする。以下はリリースの必須条件にせず、日常の問題演習とライブラリ開発を優先しながら進める。
+## 今後の改善候補
 
 | 優先度 | 改善 |
 | --- | --- |
-| High（最優先候補） | [#8 VS Code 起点の提出・コード反映](https://github.com/argonomix/atcoder_extension/issues/8) |
+| High | [#8 公式提出ボタンの委譲を検討](https://github.com/argonomix/atcoder_extension/issues/8) |
 | High | [#9 自作ライブラリ利用環境](https://github.com/argonomix/atcoder_extension/issues/9) |
 | High | [#10 バンドラの技術調査・導入](https://github.com/argonomix/atcoder_extension/issues/10) |
 | Low / Nice to have | [#11 Learning Backlog の構造化](https://github.com/argonomix/atcoder_extension/issues/11) |
@@ -57,11 +57,11 @@ MVPは開発の目安。実装中の発見や実際の使い勝手に応じて�
 
 ## 導入と更新
 
-Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 106 以降を用意する。サンプルを実行する場合は、WSL 2 側に選んだ言語の処理系（`python3` または C++23 対応の `g++`）と `/usr/bin/prlimit` を用意する。
+Windows 側にデスクトップ版 VS Code 1.96 以降、VS Code の WSL 拡張、Chrome または Edge 116 以降を用意する。サンプルを実行する場合は、WSL 2 側に選んだ言語の処理系（`python3` または C++23 対応の `g++`）と `/usr/bin/prlimit` を用意する。
 
-1. `atcoder-browser-extension-0.1.0.zip` を Windows 側の固定フォルダーに展開する。`chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、「パッケージ化されていない拡張機能を読み込む」で `manifest.json` があるフォルダーを選ぶ。表示された拡張機能 ID を控える。
-2. VS Code を WSL に接続し、左下に `WSL: …` が表示されることを確認する。F1 から **Extensions: Install from VSIX...** を選び、`atcoder-vscode-extension-0.1.0.vsix` を指定する。拡張機能一覧の WSL 側に **AtCoder Extension** が表示されることを確認する。
-3. 更新時は、同じバージョンの ZIP と VSIX を使う。ブラウザ側は元のフォルダーに展開して拡張機能を再読み込みし、VS Code 側は WSL ウィンドウで新しい VSIX をインストールしてウィンドウを再読み込みする。
+1. `atcoder-browser-extension-0.2.0.zip` を Windows 側の固定フォルダーに展開する。`chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、「パッケージ化されていない拡張機能を読み込む」で `manifest.json` があるフォルダーを選ぶ。表示された拡張機能 ID を控える。
+2. VS Code を WSL に接続し、左下に `WSL: …` が表示されることを確認する。F1 から **Extensions: Install from VSIX...** を選び、`atcoder-vscode-extension-0.2.0.vsix` を指定する。拡張機能一覧の WSL 側に **AtCoder Extension** が表示されることを確認する。
+3. 更新時は、同じリリースの ZIP と VSIX をセットで入れ替える。ブラウザ側は元のフォルダーに展開して拡張機能を再読み込みし、VS Code 側は WSL ウィンドウで新しい VSIX をインストールしてウィンドウを再読み込みする。再読み込み後はペアリングをやり直す。`v0.1.0` と `v0.2.0` の拡張を混在させると接続できない。
 
 ### ソースから配布物を作る
 
@@ -79,11 +79,11 @@ ZIP と VSIX は `dist/release/` に出力される。開発時は `pnpm build` 
 
 1. WSL の VS Code ウィンドウで F1 を押し、**AtCoder: Start Bridge / Copy Pairing Code** を選んでブラウザ拡張の ID を入力する。
 2. Windows のブラウザで [ABC300 A の問題ページ](https://atcoder.jp/contests/abc300/tasks/abc300_a) を開き、拡張機能のアイコンをクリックする。クリップボードのペアリングコードを貼り付けて「接続確認」を押し、問題 ID と接続結果を確認する。接続確認はログイン前でも使える。
-3. AtCoder の公式 UI でログインし、過去問で「VS Code で開く」を押す。VS Code で問題別の Python ファイルが開く。コードを編集すると、保存前でも表示中の問題ページに反映される。
-4. ページ右下の「C++ に切り替え」で、同じ問題の C++ ファイルを開く。提出言語も C++23 (GCC) に切り替わる。「Python に切り替え」で Python ファイルに戻れる。
-5. ページ右下に「同期済み」と表示されたら、公式の提出欄でコードと言語を確認し、公式ボタンから手動で提出する。
+3. AtCoder の公式 UI でログインし、問題ページの公式言語欄で Python (CPython) または C++23 (GCC) を選ぶ。言語欄のそばの「VS Code で開く」で、選んだ言語の問題ファイルを開く。保存前の編集も表示中の問題ページに反映される。
+4. 途中で言語を変えるには、VS Code で **AtCoder: Switch Language** を実行するか、問題ページの公式言語欄で選び直して「VS Code で開く」を押す。各言語の未保存編集も別々に保持される。
+5. VS Code で **AtCoder: Prepare Submission** を実行すると、選択中のファイルの未保存内容と言語が公式フォームに反映される。**AtCoder: Prepare and Focus Submission Tab** は同じ準備をして対象タブを前面に出す。公式フォームで内容を確認して提出し、CAPTCHA やログインが求められた場合はブラウザで操作する。表示中のページで「同期済み」なら、コマンドを使わず公式ボタンからも提出できる。
 
-提出欄に別のコードがある場合は、元の内容を保持したまま同期と提出を保留する。ページ右下の「VS Code のコードで置き換える」で提出欄を更新して同期を再開できる。「同期を終了」で同期と提出保留を解除できる。ページを再読み込みした場合は「VS Code で開く」を押し直す。
+提出準備後はその時点の内容をフォームに保持する。「同期を再開」でリアルタイム同期に戻る。提出欄に別のコードがある場合は、元の内容を保持したまま反映を保留し、確認後に「VS Code のコードで置き換える」で反映できる。「同期を終了」で提出欄を手動編集できる。複数のタブで同じ問題を開いているとき、VS Code からの操作は最後に「VS Code で開く」を押したタブに届く。ページを再読み込みした場合はそのボタンを押し直す。
 
 接続を終了するには **AtCoder: Stop Bridge** を実行するか、VS Code ウィンドウを閉じる。ブリッジを起動し直すと新しいペアリングコードが必要になる。ペアリングコードはブラウザセッション内で再利用できる。ブラウザ拡張を再読み込みすると再入力が必要になる。
 
@@ -130,8 +130,8 @@ AtCoder の問題ページで「VS Code で開く」を押し、解答のタブ�
 
 コマンドが出ない場合は、VS Code が WSL に接続し、拡張機能が WSL 側で有効になっていることを確認する。接続確認に失敗する場合は、ブリッジの起動と拡張機能 ID を確認する。Windows 側のブラウザからの通信には WSL 2 の localhost 接続を使う。NAT モードでは `.wslconfig` の `localhostForwarding` が有効であることを確認する。 [Microsoft の WSL ネットワーク資料](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
-連携は問題ページに限定する。提出フォームや選択した言語が見つからない場合はページ右下に表示する。サンプル実行で WSL の処理系が見つからない場合は **出力 → AtCoder Samples** に表示する。
+連携は問題ページに限定する。提出フォームや選択した言語が見つからない場合は問題ページに案内を表示する。サンプル実行で WSL の処理系が見つからない場合は **出力 → AtCoder Samples** に表示する。
 
 ## 注意事項
 
-AtCoderの非公式プロジェクト。利用時はAtCoderの利用規約および各コンテストのルールに従うこと。現時点では公式UIから手動で提出する。将来的にはユーザーがVS Codeで明示的に行った提出操作を公式フォームに委譲する方法を検討するが、CAPTCHAの回避・自動解決や無人の自動提出は行わない。
+AtCoder の非公式プロジェクト。利用時は [AtCoder の利用規約](https://atcoder.jp/tos) および各コンテストのルールに従うこと。提出はブラウザの公式ボタンから行う。

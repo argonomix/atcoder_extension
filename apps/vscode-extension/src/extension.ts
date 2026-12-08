@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import type { BrowserAction, BrowserResult } from '@atcoder-extension/protocol';
 import { startBridge, type Bridge } from './bridge';
 import { draftLifecycle } from './draftLifecycle';
 import { problemSources } from './problems';
@@ -10,6 +11,7 @@ export function activate(context: vscode.ExtensionContext) {
   let bridge: Bridge | undefined;
   let starting = false;
   let storageCommandRunning = false;
+  let actionRunning = false;
 
   function stop() {
     bridge?.dispose();
@@ -31,10 +33,45 @@ export function activate(context: vscode.ExtensionContext) {
     });
   }
 
+  function browserCommand(name: string, createAction: () => BrowserAction | Promise<BrowserAction>) {
+    return vscode.commands.registerCommand(name, async () => {
+      if (actionRunning) return;
+      actionRunning = true;
+      try {
+        const action = await createAction();
+        const result = await bridge?.dispatch(action) ?? 'no-page';
+        if (result === 'applied') {
+          if (action.action !== 'switch') void vscode.window.showInformationMessage('AtCoder submission form is ready.');
+        } else if (result === 'manual-submit') {
+          void vscode.window.showInformationMessage('AtCoder form is ready. Use the official Submit button in your browser.');
+        } else {
+          const messages: Record<Exclude<BrowserResult, 'applied' | 'manual-submit'>, string> = {
+            'no-page': 'Reconnect the bridge if needed, then use “VS Code で開く” on the AtCoder problem page.',
+            'no-form': 'Sign in to AtCoder and reopen the problem page.',
+            'no-language': 'The requested language is unavailable on the AtCoder form.',
+            'language-changed': 'The form language changed. Open the problem from AtCoder again.',
+            conflict: 'The browser draft was kept. Review the conflict on the AtCoder problem page.',
+            busy: 'Another AtCoder operation is in progress.',
+            failed: 'Could not confirm the form was updated. Check the AtCoder problem page.',
+          };
+          const prefix = action.action === 'switch' ? 'Language switched in VS Code. ' : '';
+          void vscode.window.showWarningMessage(prefix + messages[result]);
+        }
+      } catch (error) {
+        void vscode.window.showErrorMessage(error instanceof Error ? error.message : 'Could not complete the AtCoder command.');
+      } finally {
+        actionRunning = false;
+      }
+    });
+  }
+
   context.subscriptions.push(
     { dispose: stop },
     drafts,
     sampleCommand(sources.activeSampleTarget),
+    browserCommand('atcoder.switchLanguage', sources.switchLanguage),
+    browserCommand('atcoder.prepareSubmission', () => sources.submission('prepare')),
+    browserCommand('atcoder.submit', () => sources.submission('submit')),
     storageCommand('atcoder.archiveProblem', sources.promote),
     storageCommand('atcoder.selectArchiveRoot', sources.selectRoot),
     storageCommand('atcoder.setStorageMode', sources.setMode),

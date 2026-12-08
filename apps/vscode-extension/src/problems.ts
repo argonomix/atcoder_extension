@@ -1,7 +1,8 @@
 import { readFile, realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import {
-  SOURCE_LIMIT, type Language, type Problem, type ProblemSamples, type SampleCase, type SyncRequest, type SyncSource,
+  problemKey, SOURCE_LIMIT, type BrowserAction, type Language, type Problem, type ProblemSamples, type SampleCase,
+  type SyncRequest, type SyncSource,
 } from '@atcoder-extension/protocol';
 import { archiveFile, archiveRootKey, createFile, directoryExists, draftDirectory, draftFile, fileExists, languages } from './storage';
 
@@ -16,7 +17,7 @@ type OpenedSource = { problem: Problem; language: Language; file: string };
 export type SampleTarget = OpenedSource & { source: string; samples: ProblemSamples & { cases: SampleCase[] } };
 
 function sourceKey(problem: Problem, language: Language): string {
-  return `${problem.contestId}/${problem.taskId}/${language}`;
+  return `${problemKey(problem)}/${language}`;
 }
 
 function findDocument(file: string): vscode.TextDocument | undefined {
@@ -99,27 +100,28 @@ export function problemSources(context: vscode.ExtensionContext, recordOpen: (fi
     return { problem, language, file: persistent ? archive : draft };
   }
 
+  function open(problem: Problem, language: Language, samples?: ProblemSamples) {
+    return inOrder(async () => {
+      const entry = await resolveSource(problem, language);
+      if (!findDocument(entry.file) && !await fileExists(entry.file)) await createFile(entry.file, starter[language]);
+      const document = await readDocument(entry.file);
+      if (samples) {
+        const key = problemKey(problem);
+        samplesByProblem.set(key, { ...samplesByProblem.get(key), ...samples });
+      }
+      openedFiles.set(entry.file, entry);
+      await vscode.window.showTextDocument(document, { preview: false });
+      await recordOpen(entry.file);
+      opened.set(sourceKey(problem, language), entry);
+      return document;
+    });
+  }
+
   async function sync(request: SyncRequest): Promise<SyncSource> {
     const { problem, language } = request;
-    const key = sourceKey(problem, language);
-    if (request.type === 'open') {
-      return inOrder(async () => {
-        const entry = await resolveSource(problem, language);
-        if (!findDocument(entry.file) && !await fileExists(entry.file)) await createFile(entry.file, starter[language]);
-        const document = await readDocument(entry.file);
-        if (request.samples) {
-          const problemKey = `${problem.contestId}/${problem.taskId}`;
-          samplesByProblem.set(problemKey, { ...samplesByProblem.get(problemKey), ...request.samples });
-        }
-        openedFiles.set(entry.file, entry);
-        await vscode.window.showTextDocument(document, { preview: false });
-        await recordOpen(entry.file);
-        opened.set(key, entry);
-        return syncSource(document);
-      });
-    }
+    if (request.type === 'open') return syncSource(await open(problem, language, request.samples));
 
-    const entry = opened.get(key);
+    const entry = opened.get(sourceKey(problem, language));
     if (!entry) return { error: 'not-open' };
     if (!findDocument(entry.file) && !await fileExists(entry.file)) return { error: 'file-error' };
     return syncSource(await readDocument(entry.file));
@@ -212,17 +214,35 @@ export function problemSources(context: vscode.ExtensionContext, recordOpen: (fi
     });
   }
 
-  function activeSampleTarget(): SampleTarget {
+  function activeSolution() {
     const document = vscode.window.activeTextEditor?.document;
     const entry = document?.uri.scheme === 'file' ? openedFiles.get(document.uri.fsPath) : undefined;
     if (!document || !entry) throw new Error('Open an AtCoder problem from the browser and select its editor first.');
-    const { contestId, taskId } = entry.problem;
-    const samples = samplesByProblem.get(`${contestId}/${taskId}`);
+    return { document, entry };
+  }
+
+  async function switchLanguage(): Promise<BrowserAction> {
+    const { entry } = activeSolution();
+    const language = entry.language === 'python' ? 'cpp' : 'python';
+    await open(entry.problem, language);
+    return { action: 'switch', problem: entry.problem, language };
+  }
+
+  function submission(action: 'prepare' | 'submit'): BrowserAction {
+    const { document, entry } = activeSolution();
+    const snapshot = syncSource(document);
+    if ('error' in snapshot) throw new Error('The code is too large to send to the browser.');
+    return { action, problem: entry.problem, language: entry.language, source: snapshot.source };
+  }
+
+  function activeSampleTarget(): SampleTarget {
+    const { document, entry } = activeSolution();
+    const samples = samplesByProblem.get(problemKey(entry.problem));
     if (!samples?.cases) throw new Error('No sample pairs were found. Reopen the AtCoder problem from its browser page.');
     return { ...entry, source: document.getText(), samples: { ...samples, cases: samples.cases } };
   }
 
-  return { sync, promote, selectRoot, setMode, activeSampleTarget };
+  return { sync, promote, selectRoot, setMode, activeSampleTarget, switchLanguage, submission };
 }
 
 function syncSource(document: vscode.TextDocument): SyncSource {

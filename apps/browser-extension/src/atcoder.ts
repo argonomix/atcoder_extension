@@ -16,16 +16,27 @@ type AppliedSource = {
   isCurrent(): boolean;
 };
 
-export type ApplyResult = 'applied' | 'wrong-page' | 'no-form' | 'no-language' | 'conflict' | 'mismatch' | 'waiting';
+export type ApplyResult = 'applied' | 'wrong-page' | 'no-form' | 'no-language' | 'language-changed' |
+  'conflict' | 'mismatch' | 'waiting';
+
+export function selectedLanguageOption(): HTMLOptionElement | undefined {
+  const selects = document.querySelectorAll<HTMLSelectElement>(
+    'form.form-code-submit #select-lang select[name="data.LanguageId"]',
+  );
+  return [...selects].find((element) =>
+    !element.matches(':disabled') && element.parentElement?.getClientRects().length,
+  )?.selectedOptions[0];
+}
 
 // Chrome serializes this function when running it in the page's main world.
 export function applySource(
   contestId: string, taskId: string, runId: string, language: Language, source?: string, replace = false,
+  expiresAt?: number | null,
 ): ApplyResult {
   const path = `/contests/${contestId}/tasks/${taskId}`;
   const isProblemPage = () => location.origin === 'https://atcoder.jp' &&
     (location.pathname === path || location.pathname === `${path}/`);
-  if (!isProblemPage()) return 'wrong-page';
+  if (!isProblemPage() || (typeof expiresAt === 'number' && Date.now() >= expiresAt)) return 'wrong-page';
 
   const key = Symbol.for('atcoder-vscode.sync');
   const context = document as Document & { [key]?: { applied?: AppliedSource } };
@@ -42,7 +53,7 @@ export function applySource(
       const applied = context[key]?.applied;
       const readyUntil = Number(status.dataset.readyUntil);
       if (applied?.runId === status.dataset.runId && applied.form === targetForm &&
-          Date.now() < readyUntil && applied.isCurrent()) return;
+          (status.dataset.prepared === 'true' || Date.now() < readyUntil) && applied.isCurrent()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       status.dispatchEvent(new Event('atcoder-vscode-submit-blocked'));
@@ -50,8 +61,9 @@ export function applySource(
     document.addEventListener('click', guard, true);
     document.addEventListener('submit', guard, true);
   }
+  const status = document.getElementById('atcoder-vscode-sync-status');
+  if (status?.dataset.runId !== runId) return 'wrong-page';
   if (source === undefined) return 'waiting';
-  if (document.getElementById('atcoder-vscode-sync-status')?.dataset.runId !== runId) return 'wrong-page';
 
   const page = window as AtCoderWindow;
   const editorElement = document.querySelector<HTMLElement>('#editor.ace_editor');
@@ -61,17 +73,16 @@ export function applySource(
       !form.contains(editorElement) || !page.ace) return 'no-form';
 
   const task = form.elements.namedItem('data.TaskScreenName');
-  if ((task instanceof HTMLInputElement || task instanceof HTMLSelectElement) && task.value !== taskId) {
-    return 'wrong-page';
-  }
+  if (!(task instanceof HTMLInputElement || task instanceof HTMLSelectElement) || task.value !== taskId) return 'wrong-page';
 
   const select = [...form.querySelectorAll<HTMLSelectElement>('#select-lang select[name="data.LanguageId"]')]
     .find((element) => !element.matches(':disabled') && element.parentElement?.getClientRects().length);
   const label = language === 'cpp' ? /^C\+\+23\s*\(GCC\b/i : /\bCPython\b/i;
-  const option = select && [...select.options].find((item) =>
-    item.value && !item.matches(':disabled') && label.test(item.label),
-  );
+  const available = (item: HTMLOptionElement) => item.value && !item.matches(':disabled') && label.test(item.label);
+  const selected = select?.selectedOptions[0];
+  const option = selected && available(selected) ? selected : select && [...select.options].find(available);
   if (!select || !option) return 'no-language';
+  if (status.dataset.languageId !== select.value) return 'language-changed';
 
   if (!textarea.name || form.elements.namedItem(textarea.name) !== textarea || textarea.matches(':disabled')) {
     return 'no-form';
@@ -102,9 +113,11 @@ export function applySource(
   const isCurrent = () => {
     if (!isProblemPage() || !codeMatches(source) || select.value !== option.value || !form.isConnected) return false;
     const data = new FormData(form);
-    return data.get(textarea.name) === source && data.get('data.LanguageId') === option.value;
+    return data.get('data.TaskScreenName') === taskId && data.get(textarea.name) === source &&
+      data.get('data.LanguageId') === option.value;
   };
   if (!isCurrent()) return 'mismatch';
+  status.dataset.languageId = option.value;
   state.applied = { runId, source, form, isCurrent };
   return 'applied';
 }
